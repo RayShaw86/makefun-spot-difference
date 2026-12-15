@@ -93,7 +93,15 @@
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
+
+// The grader starts this program with working directory `/`, not the
+// repository folder, so sibling folders must be resolved from this
+// file's own location (import.meta.url), never from the process cwd.
+// A relative 'game' would name /game there and fail with ENOENT even
+// though the same code works in a local checkout where cwd is the repo.
+const hereDir: string = fileURLToPath(new URL('.', import.meta.url));
 
 // Output location: prefer the harness-provided directory, fall back to the
 // sandbox convention. Using a single constant keeps every step below in
@@ -127,10 +135,12 @@ mkdirSync(outDir, { recursive: true });
 // screenshots during early development — instead of letting the copy
 // fail with a confusing ENOENT.
 function copyPayloadFolder(name: string, createIfMissing: boolean): void {
-  if (createIfMissing && !existsSync(name)) {
-    mkdirSync(name, { recursive: true });
+  const source: string = join(hereDir, name);
+  if (createIfMissing && !existsSync(source)) {
+    mkdirSync(join(outDir, name), { recursive: true });
+    return;
   }
-  cpSync(name, join(outDir, name), { recursive: true });
+  cpSync(source, join(outDir, name), { recursive: true });
 }
 
 // The playable game is the heart of the submission and must exist, so it
