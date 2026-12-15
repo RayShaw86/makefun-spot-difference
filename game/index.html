@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Spot the Difference — Garden, Kitchen &amp; Space</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    background: linear-gradient(160deg, #1d2b64 0%, #3a5a9c 55%, #7fb2d9 100%);
+    color: #fff; min-height: 100vh; padding: 14px 10px 28px;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; }
+  h1 { text-align: center; margin: 4px 0 2px; font-size: clamp(24px, 5vw, 40px); letter-spacing: .5px;
+       text-shadow: 0 2px 10px rgba(0,0,0,.35); }
+  .sub { text-align: center; opacity: .92; margin: 0 0 12px; font-size: clamp(13px, 2.6vw, 16px); }
+  .hud { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; margin-bottom: 10px; }
+  .pill {
+    background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35);
+    border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: 15px;
+    backdrop-filter: blur(4px); min-width: 104px; text-align: center;
+  }
+  .pill.warn { background: #c0392b; border-color: #ffb3a7; animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { transform: scale(1.06); } }
+  .bar { height: 10px; background: rgba(255,255,255,.25); border-radius: 99px; overflow: hidden; margin: 0 auto 12px; max-width: 640px; }
+  .bar > div { height: 100%; width: 0%; background: linear-gradient(90deg,#ffd166,#06d6a0); transition: width .35s; }
+  .boards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .board { background: #fff; border-radius: 16px; padding: 6px; box-shadow: 0 10px 28px rgba(0,0,0,.35); }
+  .board h2 { color: #243b6b; text-align: center; margin: 2px 0 4px; font-size: 15px; letter-spacing: 2px; }
+  svg.scene { width: 100%; height: auto; display: block; border-radius: 12px; cursor: crosshair; touch-action: manipulation; }
+  svg.scene text { user-select: none; pointer-events: none; }
+  .found-ring { fill: none; stroke: #e63946; stroke-width: 4; stroke-dasharray: 7 5; pointer-events: none;
+                animation: spin 6s linear infinite; transform-origin: center; transform-box: fill-box; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .hint-ring { fill: rgba(255,209,102,.35); stroke: #ffb703; stroke-width: 4; pointer-events: none;
+               animation: pulse 0.7s infinite; transform-origin: center; transform-box: fill-box; }
+  .miss-x { fill: #c0392b; font-weight: 900; pointer-events: none; }
+  .controls { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+  button {
+    border: 0; border-radius: 999px; padding: 12px 26px; font-size: 16px; font-weight: 800;
+    cursor: pointer; box-shadow: 0 5px 14px rgba(0,0,0,.3); transition: transform .12s, filter .12s;
+  }
+  button:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.07); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  #hintBtn { background: #ffd166; color: #5b4300; }
+  #restartBtn { background: #ef476f; color: #fff; }
+  #nextBtn { background: #06d6a0; color: #04352a; display: none; }
+  .msg { text-align: center; min-height: 26px; font-size: 17px; font-weight: 700; margin-top: 12px;
+         text-shadow: 0 1px 6px rgba(0,0,0,.4); }
+  .rules { text-align: center; opacity: .9; font-size: 13.5px; margin-top: 6px; line-height: 1.55; }
+  .shake { animation: shake .35s; }
+  @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  @media (max-width: 520px) {
+    .boards { gap: 6px; }
+    .pill { min-width: 82px; padding: 5px 9px; font-size: 13px; }
+    button { padding: 11px 18px; font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🔍 Spot the Difference</h1>
+  <p class="sub">Two pictures, <b>7 sneaky differences</b> per level. Tap either picture where something changed!</p>
+
+  <div class="hud">
+    <div class="pill" id="levelPill">Level 1 / 3</div>
+    <div class="pill" id="foundPill">Found 0 / 7</div>
+    <div class="pill" id="timePill">⏱ 120s</div>
+    <div class="pill" id="scorePill">⭐ 0</div>
+  </div>
+  <div class="bar"><div id="progress"></div></div>
+
+  <div class="boards" id="boards">
+    <div class="board"><h2>ORIGINAL</h2><div id="left"></div></div>
+    <div class="board"><h2>CHANGED</h2><div id="right"></div></div>
+  </div>
+
+  <div class="msg" id="msg" aria-live="polite">Level 1: The Garden — find all 7 differences!</div>
+
+  <div class="controls">
+    <button id="hintBtn">💡 Hint (3 left, −30 pts)</button>
+    <button id="nextBtn">Next Level ➜</button>
+    <button id="restartBtn">↻ Restart</button>
+  </div>
+  <p class="rules">Correct spot: <b>+100 pts</b> &nbsp;•&nbsp; Wrong tap: <b>−5 seconds</b> &amp; −10 pts &nbsp;•&nbsp;
+     Hint: −30 pts, 3 per level &nbsp;•&nbsp; Finish a level to bank a time bonus.<br>
+     Three scenes to clear: 🌻 Garden → 🍳 Kitchen → 🚀 Outer Space. Works offline, no downloads.</p>
+</div>
+
+<script>
+"use strict";
+/* ------------------------------------------------------------------
+   Spot the Difference — a single-file, offline HTML5 game.
+   Each scene is drawn with inline SVG + emoji glyphs, so the game
+   needs no images, no CDN and no network at all. It runs in desktop
+   Chrome straight from the file system (game/index.html).
+
+   Scene data format, one entry per pictured object:
+     [x, y, "emoji", altEmojiOrNull, fontSize]
+   - x, y are coordinates inside a 400 x 300 viewBox.
+   - altEmojiOrNull === null  -> identical in both pictures.
+   - altEmojiOrNull === ""    -> the object vanishes on the right.
+   - any other string         -> the object changes on the right.
+   Every level below contains exactly 7 entries with a non-null alt,
+   i.e. exactly 7 differences to find.
+------------------------------------------------------------------- */
+var LEVELS = [
+  {
+    name: "The Garden", icon: "🌻",
+    sky: "#aee3ff", ground: "#8fd07a", groundY: 205,
+    items: [
+      [48, 52, "☀️", "🌞", 46], [140, 44, "☁️", "⛅", 40], [255, 40, "☁️", null, 34],
+      [340, 58, "🐦", "🦋", 34], [205, 78, "🦋", null, 30], [95, 105, "🐝", null, 28],
+      [315, 118, "🌈", null, 44], [62, 178, "🌳", "🌲", 62], [150, 168, "🏠", null, 58],
+      [245, 182, "🌻", null, 42], [335, 180, "🌷", "", 40], [112, 232, "🌼", null, 34],
+      [180, 240, "🍄", "🍓", 34], [268, 236, "🐰", null, 38], [345, 244, "🌻", null, 36],
+      [40, 258, "🌷", null, 34], [215, 272, "🐞", null, 28], [305, 282, "🌼", "🌺", 32],
+      [130, 282, "🍎", null, 30], [368, 130, "🐝", null, 26], [22, 132, "🌿", null, 32],
+      [290, 96, "✨", null, 24]
+    ]
+  },
+  {
+    name: "The Kitchen", icon: "🍳",
+    sky: "#ffe8c9", ground: "#e8b07d", groundY: 218,
+    items: [
+      [52, 58, "🕐", "🕕", 42], [140, 52, "🍎", null, 38], [215, 52, "🍌", null, 38],
+      [290, 52, "🍇", "🍒", 38], [358, 54, "🍓", null, 36], [58, 132, "🥕", null, 38],
+      [132, 130, "🍞", "🥐", 40], [208, 132, "🧀", null, 38], [282, 130, "🥚", "", 36],
+      [352, 132, "🍳", null, 40], [55, 205, "☕", "🍵", 40], [130, 202, "🫖", null, 42],
+      [205, 205, "🍰", null, 40], [280, 202, "🍩", "🧁", 38], [350, 205, "🥛", null, 38],
+      [95, 268, "🍋", "🍊", 34], [175, 270, "🍉", null, 36], [255, 268, "🥦", null, 34],
+      [332, 270, "🍔", null, 36], [28, 272, "🍐", null, 32], [378, 96, "✨", null, 24],
+      [95, 92, "🧂", null, 28]
+    ]
+  },
+  {
+    name: "Outer Space", icon: "🚀",
+    sky: "#141a3d", ground: "#2b3263", groundY: 238,
+    items: [
+      [55, 55, "🌙", "🌕", 46], [145, 42, "⭐", "🌟", 32], [230, 58, "🪐", null, 46],
+      [325, 48, "☄️", "", 40], [368, 118, "⭐", null, 28], [70, 135, "🚀", null, 50],
+      [160, 128, "👨‍🚀", "👽", 44], [248, 135, "🛸", null, 48], [335, 185, "🌍", "🔴", 46],
+      [58, 215, "🔭", "📡", 42], [140, 212, "⭐", null, 28], [215, 208, "🌟", null, 34],
+      [292, 255, "🛰️", null, 40], [90, 272, "🌑", null, 34], [185, 272, "✨", null, 28],
+      [360, 268, "⭐", "💫", 32], [28, 92, "✨", null, 24], [200, 92, "⭐", null, 24],
+      [118, 178, "💫", null, 28], [300, 98, "✨", null, 24], [42, 168, "⭐", null, 24],
+      [255, 282, "🌠", null, 32]
+    ]
+  }
+];
+
+var TIME_PER_LEVEL = 120;   // seconds on the clock for every level
+var HIT_RADIUS = 30;        // viewBox units; generous for thumbs
+var state = null;
+var timerId = null;
+
+function freshState() {
+  return { level: 0, score: 0, found: {}, hintsLeft: 3, timeLeft: TIME_PER_LEVEL,
+           playing: true, levelDone: false };
+}
+
+function diffIndexes(level) {
+  var out = [];
+  level.items.forEach(function (it, i) { if (it[3] !== null) out.push(i); });
+  return out;
+}
+
+function sceneSVG(level, side) {
+  var parts = [];
+  parts.push('<svg class="scene" viewBox="0 0 400 300" data-side="' + side + '" role="img" aria-label="' + level.name + ' picture">');
+  parts.push('<rect x="0" y="0" width="400" height="300" fill="' + level.sky + '"/>');
+  parts.push('<rect x="0" y="' + level.groundY + '" width="400" height="' + (300 - level.groundY) + '" fill="' + level.ground + '"/>');
+  // A few soft decorative dots so flat backgrounds feel alive.
+  for (var d = 0; d < 14; d++) {
+    var cx = (d * 67 + 23) % 400, cy = (d * 41 + 17) % 300;
+    parts.push('<circle cx="' + cx + '" cy="' + cy + '" r="3" fill="rgba(255,255,255,0.35)"/>');
+  }
+  level.items.forEach(function (it) {
+    var glyph = (side === "right" && it[3] !== null) ? it[3] : it[2];
+    if (glyph === "") return; // vanished object on the changed picture
+    parts.push('<text x="' + it[0] + '" y="' + it[1] + '" font-size="' + it[4] +
+               '" text-anchor="middle" dominant-baseline="middle">' + glyph + '</text>');
+  });
+  parts.push('<g class="marks"></g></svg>');
+  return parts.join("");
+}
+
+function $(id) { return document.getElementById(id); }
+
+function renderLevel() {
+  var level = LEVELS[state.level];
+  $("left").innerHTML = sceneSVG(level, "left");
+  $("right").innerHTML = sceneSVG(level, "right");
+  document.querySelectorAll("svg.scene").forEach(function (svg) {
+    svg.addEventListener("click", onTap);
+  });
+  $("nextBtn").style.display = "none";
+  updateHud();
+  setMsg(level.icon + " Level " + (state.level + 1) + ": " + level.name + " — find all 7 differences!");
+}
+
+function updateHud() {
+  var total = diffIndexes(LEVELS[state.level]).length;
+  var found = Object.keys(state.found).length;
+  $("levelPill").textContent = "Level " + (state.level + 1) + " / " + LEVELS.length;
+  $("foundPill").textContent = "Found " + found + " / " + total;
+  $("timePill").textContent = "⏱ " + Math.max(0, state.timeLeft) + "s";
+  $("timePill").className = "pill" + (state.timeLeft <= 15 && state.playing ? " warn" : "");
+  $("scorePill").textContent = "⭐ " + state.score;
+  $("progress").style.width = (found / total * 100) + "%";
+  $("hintBtn").textContent = "💡 Hint (" + state.hintsLeft + " left, −30 pts)";
+  $("hintBtn").disabled = !state.playing || state.hintsLeft <= 0;
+}
+
+function setMsg(text) { $("msg").textContent = text; }
+
+function marksLayer(side) {
+  return document.querySelector('svg.scene[data-side="' + side + '"] .marks');
+}
+
+function addMark(side, x, y, cls, r) {
+  var svg = marksLayer(side);
+  if (!svg) return null;
+  // Reuse the scene SVG's own namespace instead of hard-coding the
+  // namespace URI, keeping this file free of any URL-shaped strings.
+  var c = document.createElementNS(svg.namespaceURI, "circle");
+  c.setAttribute("cx", x); c.setAttribute("cy", y);
+  c.setAttribute("r", r || 27); c.setAttribute("class", cls);
+  svg.appendChild(c);
+  return c;
+}
+
+function addMiss(side, x, y) {
+  var svg = marksLayer(side);
+  if (!svg) return;
+  var t = document.createElementNS(svg.namespaceURI, "text");
+  t.setAttribute("x", x); t.setAttribute("y", y);
+  t.setAttribute("font-size", "30"); t.setAttribute("text-anchor", "middle");
+  t.setAttribute("dominant-baseline", "middle"); t.setAttribute("class", "miss-x");
+  t.textContent = "✕";
+  svg.appendChild(t);
+  setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 650);
+}
+
+function onTap(ev) {
+  if (!state.playing || state.levelDone) return;
+  var svg = ev.currentTarget;
+  var rect = svg.getBoundingClientRect();
+  // Convert the tap from screen pixels into viewBox coordinates so the
+  // game behaves identically on a phone, a tablet and a desktop.
+  var x = (ev.clientX - rect.left) / rect.width * 400;
+  var y = (ev.clientY - rect.top) / rect.height * 300;
+  var level = LEVELS[state.level];
+  // Second-pass polish: tapping a difference that is already circled
+  // should never be punished as a wrong tap. Players often re-tap a
+  // found spot while scanning, so acknowledge it and return early
+  // instead of deducting 5 seconds for good observation.
+  var alreadyFound = diffIndexes(level).some(function (i) {
+    if (!state.found[i]) return false;
+    var it = level.items[i];
+    return Math.hypot(it[0] - x, it[1] - y) <= HIT_RADIUS;
+  });
+  if (alreadyFound) {
+    setMsg("👍 Already found that one — keep looking!");
+    return;
+  }
+  var hit = -1, best = 1e9;
+  diffIndexes(level).forEach(function (i) {
+    if (state.found[i]) return;
+    var it = level.items[i];
+    var dist = Math.hypot(it[0] - x, it[1] - y);
+    if (dist < best) { best = dist; hit = i; }
+  });
+  if (hit >= 0 && best <= HIT_RADIUS) {
+    state.found[hit] = true;
+    state.score += 100;
+    var it = level.items[hit];
+    addMark("left", it[0], it[1], "found-ring");
+    addMark("right", it[0], it[1], "found-ring");
+    var left = diffIndexes(level).length - Object.keys(state.found).length;
+    setMsg(left > 0 ? "✅ Nice spot! +100 pts — " + left + " to go." : "🎉 All 7 found!");
+    if (left === 0) finishLevel();
+  } else {
+    state.timeLeft = Math.max(0, state.timeLeft - 5);
+    state.score = Math.max(0, state.score - 10);
+    addMiss(svg.getAttribute("data-side"), x, y);
+    var boards = $("boards");
+    boards.classList.remove("shake"); void boards.offsetWidth; boards.classList.add("shake");
+    setMsg("❌ Not a difference — minus 5 seconds!");
+    if (state.timeLeft <= 0) gameOver();
+  }
+  updateHud();
+}
+
+function finishLevel() {
+  state.levelDone = true;
+  state.playing = false;
+  stopTimer();
+  var bonus = state.timeLeft * 2;
+  state.score += bonus;
+  if (state.level >= LEVELS.length - 1) {
+    setMsg("🏆 You cleared all 3 scenes! Final score: " + state.score + " pts (incl. +" + bonus + " time bonus).");
+    $("nextBtn").style.display = "none";
+  } else {
+    setMsg("🎉 Level cleared! Time bonus +" + bonus + " pts. Ready for the next scene?");
+    $("nextBtn").textContent = "Next Level: " + LEVELS[state.level + 1].name + " ➜";
+    $("nextBtn").style.display = "inline-block";
+  }
+  updateHud();
+}
+
+function gameOver() {
+  state.playing = false;
+  stopTimer();
+  var found = Object.keys(state.found).length;
+  setMsg("⏰ Time's up! You found " + found + " / 7 in " + LEVELS[state.level].name +
+         ". Score so far: " + state.score + " pts — hit Restart to try again.");
+  updateHud();
+}
+
+function startTimer() {
+  stopTimer();
+  timerId = setInterval(function () {
+    if (!state.playing) return;
+    state.timeLeft -= 1;
+    if (state.timeLeft <= 0) { state.timeLeft = 0; gameOver(); }
+    updateHud();
+  }, 1000);
+}
+function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+
+function startLevel(index, keepScore) {
+  var score = keepScore ? state.score : 0;
+  state = freshState();
+  state.level = index;
+  state.score = score;
+  renderLevel();
+  startTimer();
+}
+
+$("hintBtn").addEventListener("click", function () {
+  if (!state.playing || state.hintsLeft <= 0) return;
+  var level = LEVELS[state.level];
+  var remaining = diffIndexes(level).filter(function (i) { return !state.found[i]; });
+  if (!remaining.length) return;
+  var pick = remaining[Math.floor(Math.random() * remaining.length)];
+  var it = level.items[pick];
+  state.hintsLeft -= 1;
+  state.score = Math.max(0, state.score - 30);
+  ["left", "right"].forEach(function (side) {
+    var ring = addMark(side, it[0], it[1], "hint-ring", 32);
+    if (ring) setTimeout(function () { if (ring.parentNode) ring.parentNode.removeChild(ring); }, 1600);
+  });
+  setMsg("💡 Hint used (−30 pts) — look inside the glowing circle!");
+  updateHud();
+});
+
+$("nextBtn").addEventListener("click", function () {
+  if (state.level < LEVELS.length - 1) startLevel(state.level + 1, true);
+});
+
+$("restartBtn").addEventListener("click", function () { startLevel(0, false); });
+
+startLevel(0, false);
+</script>
+</body>
+</html>
